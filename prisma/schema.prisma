@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  telegramId BigInt   @unique
+  username  String?
+  firstName String?
+  lastName  String?
+  photoUrl  String?
+  isPremium Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  rooms     Room[]
+  participants RoomParticipant[]
+  subscriptions EventSubscription[]
+
+  @@index([telegramId])
+}
+
+model Room {
+  id              String   @id @default(cuid())
+  ownerId         Int
+  title           String
+  description     String?
+  roomCode        String?  @unique
+  jitsiRoomName   String   @unique
+  isPrivate       Boolean  @default(true)
+  isActive        Boolean  @default(true)
+  maxParticipants Int      @default(50)
+  recordingEnabled Boolean @default(false)
+  moderationEnabled Boolean @default(false)
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime?
+
+  owner           User      @relation(fields: [ownerId], references: [id])
+  participants    RoomParticipant[]
+  events          ScheduledEvent[]
+
+  @@index([roomCode])
+  @@index([isActive, createdAt])
+}
+
+model RoomParticipant {
+  id       Int      @id @default(autoincrement())
+  roomId   String
+  userId   Int
+  role     String   @default("participant")
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+}
+
+model ScheduledEvent {
+  id             String   @id @default(cuid())
+  roomId         String
+  title          String
+  description    String?
+  startTime      DateTime
+  durationMinutes Int      @default(60)
+  timezone       String   @default("UTC")
+  reminderSent   Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  room           Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  subscriptions  EventSubscription[]
+
+  @@index([startTime])
+}
+
+model EventSubscription {
+  id             Int      @id @default(autoincrement())
+  eventId        String
+  userId         Int
+  notificationTime Int    @default(15)
+  createdAt      DateTime @default(now())
+
+  event          ScheduledEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id])
+}
